@@ -4,23 +4,27 @@ import useCurrencyInfo from './hooks/useCurrency'
 
 function App() {
   const [amount, setAmount] = useState(0);
-  const [convertedAmount, setConvertedAmount] = useState(0);
+  const [convertedAmount, setConvertedAmount] = useState("");
   const [from, setFrom] = useState("usd");
   const [to, setTo] = useState("inr");
   
-  const currencyInfo = useCurrencyInfo(from)
-
-  const options = Object.keys(currencyInfo)
+  const { rates, options, error } = useCurrencyInfo(from)
+  const rate = rates[to]
+  const canConvert = Number.isFinite(rate) && amount !== "" && Number.isFinite(Number(amount))
+  const currencies = [...new Set([from, to, ...options])]
 
   const swap = () => {
     setFrom(to)
     setTo(from)
-    setConvertedAmount(amount)
-    setAmount(convertedAmount)
+    if (convertedAmount !== "") setAmount(convertedAmount)
+    setConvertedAmount("")
   }
 
   const convert = () => {
-    setConvertedAmount(amount * currencyInfo[to])
+    if (canConvert) {
+      const value = Number(amount) * rate
+      setConvertedAmount(Number.isFinite(value) ? value : "")
+    }
   }
 
   return (
@@ -42,10 +46,10 @@ function App() {
               <InputBox
                 label="From"
                 amount={amount}
-                currencyOptions={options}
-                onCurrencyChange={(currency) => setFrom(currency)}
+                currencyOptions={currencies}
+                onCurrencyChange={(currency) => { setFrom(currency); setConvertedAmount(""); }}
                 selectedCurrency={from}
-                onAmountChange={(amount) => setAmount(amount)}
+                onAmountChange={(amount) => { setAmount(amount); setConvertedAmount(""); }}
               />
             </div>
             <div className="relative w-full h-0.5">
@@ -61,13 +65,14 @@ function App() {
               <InputBox 
                 label="To"
                 amount={convertedAmount}
-                currencyOptions={options}
-                onCurrencyChange={(currency) => setTo(currency)}
+                currencyOptions={currencies}
+                onCurrencyChange={(currency) => { setTo(currency); setConvertedAmount(""); }}
                 selectedCurrency={to}
-                onAmountChange={(amount) => setConvertedAmount(amount)}
+                amountDisable
               />
             </div>
-            <button type="submit" className="w-full bg-blue-600 text-white px-4 py-3 rounded-lg transition-colors hover:bg-blue-700 font-semibold shadow-lg">
+            {error && <p role="alert">Could not load exchange rates. Try again later.</p>}
+            <button type="submit" disabled={!canConvert} className="w-full bg-blue-600 text-white px-4 py-3 rounded-lg transition-colors hover:bg-blue-700 font-semibold shadow-lg">
               Convert {from.toUpperCase()} to {to.toUpperCase()}
             </button>
           </form>
